@@ -630,11 +630,29 @@ jobs:
             echo "KSU_LATEST_COMMIT_DATE=未知" >> $GITHUB_ENV
           fi
 
+      - name: 配置 BakaSU 管理器信息
+        if: inputs.ksu_variant == 'BakaSU' && inputs.ksu_mode != '禁用KSU'
+        working-directory: ${{ env.KERNEL_ROOT }}/KernelSU
+        run: |
+          if [ -f kernel/Kbuild ]; then
+            sed -i 's/^[[:space:]]*REPO_NAME[[:space:]]*:=[[:space:]]*BakaSU[[:space:]]*$/REPO_NAME := 酸奶被次掉le/' kernel/Kbuild
+            if grep -qE '^[[:space:]]*REPO_NAME[[:space:]]*:=[[:space:]]*酸奶被次掉le[[:space:]]*$' kernel/Kbuild; then
+              echo "✅ BakaSU 版本标识已注入 @酸奶被次掉le"
+            else
+              echo "::warning::未在 kernel/Kbuild 找到 REPO_NAME := BakaSU，跳过品牌改写"
+            fi
+          else
+            echo "::warning::未找到 KernelSU/kernel/Kbuild，跳过 BakaSU 版本标识定制"
+          fi
+
       - name: 配置 SukiSU 管理器信息
         if: (inputs.ksu_variant == 'SukiSU' || inputs.ksu_variant == 'SukiSU(40726)' || inputs.ksu_variant == 'SukiSU(40548)') && inputs.ksu_mode != '禁用KSU'
         working-directory: ${{ env.KERNEL_ROOT }}/KernelSU
         run: |
           CUSTOM_TAG="${{ vars.MANAGER_STR }}"
+          if [ -z "$CUSTOM_TAG" ]; then
+            CUSTOM_TAG="酸奶被次掉le"
+          fi
 
           # 新版 builtin 将版本定义拆到 version.mk，其他布局仍使用 Kbuild 或 Makefile。
           if [ -f ./kernel/kbuild-config/version.mk ]; then
@@ -1497,6 +1515,15 @@ jobs:
           # 禁用KSU 时源码里没有 KernelSU，CONFIG_KSU 不存在，写入会被 bazel 的 defconfig 检查拒绝
           if [ "${{ inputs.ksu_mode }}" != "禁用KSU" ]; then
             echo "CONFIG_KSU=y" >> "$DEFCONFIG"
+          fi
+
+          # BakaSU：管理器里显示的完整内核版本标识使用自定义品牌名
+          if [ "${{ inputs.ksu_mode }}" != "禁用KSU" ] && [ "${{ inputs.ksu_variant }}" == "BakaSU" ]; then
+            if grep -RqsE '^[[:space:]]*(menu)?config[[:space:]]+KSU_FULL_NAME_FORMAT([[:space:]]|$)' KernelSU/kernel 2>/dev/null; then
+              echo 'CONFIG_KSU_FULL_NAME_FORMAT="%TAG_NAME%-酸奶被次掉le."' >> "$DEFCONFIG"
+            else
+              echo "当前 BakaSU 未声明 CONFIG_KSU_FULL_NAME_FORMAT，跳过完整版本名定制"
+            fi
           fi
 
           if [ "${{ inputs.ksu_mode }}" != "禁用KSU" ] && { [ "${{ inputs.ksu_variant }}" == "SukiSU" ] || [ "${{ inputs.ksu_variant }}" == "SukiSU(40726)" ] || [ "${{ inputs.ksu_variant }}" == "SukiSU(40548)" ] || [ "${{ inputs.ksu_variant }}" == "BakaSU" ] || [ "${{ inputs.ksu_variant }}" == "Next" ]; }; then
