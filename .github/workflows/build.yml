@@ -1544,12 +1544,12 @@ jobs:
           if [[ ! "$CURRENT_SUB" =~ ^[0-9]+$ ]]; then
             CURRENT_SUB=99999
           fi
-          if [[ "${{ inputs.ksu_variant }}" == "BakaSU" && "${{ inputs.android_version }}" == "android13" && "${{ inputs.kernel_version }}" == "5.15" && "$CURRENT_SUB" -ge 74 && "$CURRENT_SUB" -le 137 ]]; then
+          if [[ ( "${{ inputs.ksu_variant }}" == "SukiSU" || "${{ inputs.ksu_variant }}" == "SukiSU(40726)" || "${{ inputs.ksu_variant }}" == "SukiSU(40548)" || "${{ inputs.ksu_variant }}" == "BakaSU" || "${{ inputs.ksu_variant }}" == "Next" ) && "${{ inputs.android_version }}" == "android13" && "${{ inputs.kernel_version }}" == "5.15" && "$CURRENT_SUB" -ge 74 && "$CURRENT_SUB" -le 137 ]]; then
             {
               echo "CONFIG_KALLSYMS=y"
               echo "CONFIG_KALLSYMS_ALL=y"
             } >> "$DEFCONFIG"
-            # 修复 5.15.74~5.15.137: kallsyms_on_each_symbol 仅在 LIVEPATCH 下编译，导致 BakaSU 链接失败
+            # 修复 5.15.74~5.15.137: kallsyms_on_each_symbol 仅在 LIVEPATCH 下编译，导致 SukiSU/BakaSU 链接失败
             KALLSYMS_C="./common/kernel/kallsyms.c"
             if [ -f "$KALLSYMS_C" ] \
               && grep -qF 'int kallsyms_on_each_symbol' "$KALLSYMS_C" \
@@ -1739,6 +1739,11 @@ jobs:
                 FRAG="common/arch/arm64/configs/ksu.fragment"
                 diff "$DEFCONFIG.orig" "$DEFCONFIG" | grep '^>' | sed 's/^> //; s/^[[:space:]]*//' > "$FRAG" || true
                 cp "$DEFCONFIG.orig" "$DEFCONFIG"
+                if [ "${{ inputs.kernel_version }}" = "6.12" ]; then
+                  # 6.12 的 SukiSU/SUSFS Kconfig 会 select KALLSYMS_ALL，savedefconfig 会把这行当作冗余省略，
+                  # 与基准 gki_defconfig 中的显式 CONFIG_KALLSYMS_ALL=y 不一致导致 bazel trim 校验失败
+                  sed -i '/^CONFIG_KALLSYMS_ALL=y$/d' "$DEFCONFIG"
+                fi
                 echo "=== KSU Fragment 内容 ==="
                 cat "$FRAG"
                 echo "========================="
