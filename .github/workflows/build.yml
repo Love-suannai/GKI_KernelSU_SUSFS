@@ -586,6 +586,10 @@ jobs:
         if: inputs.ksu_mode != '禁用KSU'
         working-directory: ${{ env.KERNEL_ROOT }}
         run: |
+          # SukiSU-Nova 上游 Forgejo 已从 zako:20004 迁移到 nya:20003，但官方 setup.sh 里仍是旧clone地址；
+          # 用 git insteadOf 把旧地址重定向到迁移后的上游，避免 "仓库未找到"。
+          git config --global url."https://git.nya.shirkneko.top:20003/shirkneko/SukiSU".insteadOf "https://git.zako.shirkneko.top:20004/shirkneko/SukiSU"
+
           case "${{ inputs.ksu_variant }}" in
             "Official")
               echo "添加 KernelSU 官方版..."
