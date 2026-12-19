@@ -1560,6 +1560,18 @@ jobs:
             fi
           fi
 
+          # 6.12 GKI 启用 gendwarfksyms 生成模块符号版本，要求目标文件带 DWARF 调试信息；
+          # SukiSU 的 cflags.mk 在非 KSU_DEBUG 模式下给 unity 对象追加 -g0，会让 gendwarfksyms 报
+          # "dwarf_get_units failed: no debugging information?"，这里移除 -g0 保留内核默认调试信息
+          if [ "${{ inputs.kernel_version }}" = "6.12" ]; then
+            for ksu_cflags in KernelSU/kernel/kbuild-config/*.mk KernelSU/kernel/Kbuild; do
+              if [ -f "$ksu_cflags" ] && grep -q -- '-g0' "$ksu_cflags"; then
+                sed -i 's/[[:space:]]-g0[[:space:]]/ /g; s/[[:space:]]-g0$//' "$ksu_cflags"
+                echo "已移除 $ksu_cflags 中的 -g0，兼容 6.12 gendwarfksyms"
+              fi
+            done
+          fi
+
           sed -i 's/check_defconfig//' ./common/build.config.gki
 
       - name: 添加 SUSFS 配置
